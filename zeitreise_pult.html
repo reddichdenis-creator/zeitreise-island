@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Zeitreise-Island – Pult (nur für dich)</title>
+<style>
+:root{--bg:#0b1020;--card:#141b31;--line:#25304f;--tx:#e9eefc;--mut:#8f9bbd;--red:#ff2d55;--ok:#35d07f;--yel:#ffd34d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.35 system-ui,Segoe UI,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0b1020ee;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header b{font-size:15px}.pill{padding:3px 9px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:12px;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#777;margin-right:5px}.on .dot{background:var(--ok)}.off .dot{background:var(--red)}
+main{padding:10px 12px 40px;display:grid;gap:10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+h2{margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}h2 span{color:var(--tx)}
+h3{margin:8px 0 5px;font-size:12px;color:var(--yel)}
+.grid{display:flex;flex-wrap:wrap;gap:6px}
+button{background:#1e2848;color:var(--tx);border:1px solid #33416b;border-radius:9px;padding:7px 10px;font:inherit;cursor:pointer}
+button:hover{background:#28356000;border-color:#5a6ea8}button:active{transform:translateY(1px)}
+button.big{background:var(--red);border-color:var(--red);font-weight:700}button.warn{border-color:#a33;color:#ffb3b3}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.stat{background:#0f1529;border-radius:9px;padding:6px 8px}.stat b{display:block;font-size:18px}.stat small{color:var(--mut)}
+.bar{height:12px;border-radius:7px;background:#0f1529;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--red)}
+textarea{width:100%;min-height:62px;background:#0f1529;color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:8px;font:inherit;resize:vertical}
+select,input[type=range]{background:#0f1529;color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:4px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}label{display:flex;gap:6px;align-items:center}
+.list{max-height:260px;overflow:auto;display:grid;gap:4px}.item{background:#0f1529;border-radius:8px;padding:6px 8px}
+.item .n{font-weight:700}.item .t{color:#cfd8f3}.item .a{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}.item button{padding:3px 7px;font-size:12px}
+.ev{font-size:12px;color:#c9d2ee}.ev time{color:var(--mut);margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
+#warn{display:none;background:#5a1020;border:1px solid var(--red);padding:10px;border-radius:10px}
+.speaking{color:var(--yel);font-size:12px;min-height:16px}
+</style></head><body>
+<header><b>Zeitreise-Island · Pult</b>
+<span class="pill off" id="pStage"><span class="dot"></span>Bühne</span>
+<span class="pill off" id="pTF"><span class="dot"></span>TikFinity</span>
+<span class="pill" id="pView">👀 –</span><span class="pill" id="pRound">Prüfung –</span>
+<button class="big" id="bStart">▶ Bühne starten</button></header>
+<main>
+<div id="warn">Das Pult ist nicht mit der Bühne verbunden. Öffne es über die Bühne: dort die Taste <b>P</b> drücken (oder die Bühne mit „Zeitreise-Island LIVE starten“ neu starten).</div>
+
+<section><h2>Durchsage · <span>Computerstimme (nur was du hier tippst)</span></h2>
+<textarea id="tText" placeholder="Text eintippen … Enter = vorlesen, Umschalt+Enter = neue Zeile"></textarea>
+<div class="row"><button class="big" id="bSay">🔊 Vorlesen</button><label><input type="checkbox" id="cShow" checked> auch groß auf der Bühne zeigen</label>
+<button id="bStop">■ Stopp</button></div>
+<div class="row"><label>Stimme <select id="sVoice"></select></label><label>Tempo <input type="range" id="rRate" min="70" max="140" value="100"></label><label>Lautstärke <input type="range" id="rTVol" min="20" max="100" value="100"></label></div>
+<div class="row" id="hist"></div></section>
+
+<section><h2>Professor Zeit sagt …</h2><div class="speaking" id="speaking"></div><div id="sayGroups">Warte auf die Bühne …</div></section>
+
+<section><h2>LIVE heute</h2>
+<div class="stats"><div class="stat"><b id="sLikes">0</b><small>Likes</small></div><div class="stat"><b id="sCoins">0</b><small>Münzen</small></div><div class="stat"><b id="sFollows">0</b><small>neue Follower</small></div><div class="stat"><b id="sShares">0</b><small>Teilungen</small></div></div>
+<div class="row"><small id="goalTxt">Like-Ziel –</small></div><div class="bar"><i id="goalBar" style="width:0"></i></div>
+<h3>Top-Schenker heute</h3><div id="gifters" class="ev">–</div></section>
+
+<section><h2>Kommentare</h2>
+<div class="row"><label><input type="checkbox" id="cAutoSpot" checked> ab und zu automatisch groß zeigen (Professor reagiert, liest nicht vor)</label><button id="bHide">Karte ausblenden</button></div>
+<div class="list" id="comments" style="margin-top:6px"></div></section>
+
+<section><h2>Prüfung &amp; Teams</h2>
+<div class="row"><button id="bRStart">▶ Neue Prüfung starten</button><button id="bREnd">■ Prüfung jetzt beenden</button>
+<label>Dauer <select id="sLen"><option>2</option><option>3</option><option selected>5</option><option>8</option><option>10</option></select> Min.</label></div>
+<table style="margin-top:6px"><thead><tr><th>Team · Krieger</th><th>Prüfung</th><th>Gesamt</th><th>🏅</th></tr></thead><tbody id="teams"></tbody></table>
+<h3>Beste Krieger (anklicken = Kamera hin)</h3><div class="list" id="top" style="max-height:200px"></div></section>
+
+<section><h2>Ereignisse</h2><div class="list ev" id="events" style="max-height:220px"></div></section>
+
+<section><h2>Ton &amp; Bühne</h2>
+<div class="row"><label><input type="checkbox" id="cMusic" checked> Musik</label><label>Musik-Lautstärke <input type="range" id="rMusic" min="0" max="150" value="100"></label></div>
+<div class="row"><label><input type="checkbox" id="cVoice" checked> Stimmen (Sanduhr &amp; Professor)</label><label>Stimmen-Lautstärke <input type="range" id="rVoice" min="30" max="150" value="100"></label><label>Gesamt <input type="range" id="rVol" min="0" max="100" value="80"></label></div>
+<div class="row"><label><input type="checkbox" id="cAuto" checked> Professor spricht automatisch (Begrüßung, Danke, Stufen …)</label>
+<label>Gesprächig <select id="sChat"><option value="wenig">wenig</option><option value="normal" selected>normal</option><option value="viel">viel</option></select></label></div>
+<h3>Testen (nur zum Ausprobieren)</h3><div class="grid">
+<button data-t="join">+ Zuschauer</button><button data-t="like">❤ 30 Likes</button><button data-t="gift" data-c="1">🎁 1</button><button data-t="gift" data-c="30">🎁 30</button><button data-t="gift" data-c="100">🎁 100</button><button data-t="gift" data-c="500">🎁 500</button><button data-t="follow">+ Follow</button><button data-t="share">↗ Teilen</button><button data-t="comment">💬 Kommentar</button></div>
+<div class="row"><label><input type="checkbox" id="cDemo"> Demo-Zuschauer laufen lassen</label><button id="bLikeReset">Like-Ziel zurücksetzen</button><button class="warn" id="bReset">Insel zurücksetzen …</button></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const stage = window.opener;
+let last = 0, settingsSynced = false, groupsBuilt = false;
+function send(m) { try { if (stage && !stage.closed) stage.postMessage(Object.assign({ zi: 'pult' }, m), '*'); } catch (e) {} }
+if (!stage) $('warn').style.display = 'block';
+setInterval(() => { const ok = Date.now() - last < 3500; $('pStage').className = 'pill ' + (ok ? 'on' : 'off'); $('warn').style.display = ok ? 'none' : 'block'; if (!ok) send({ type: 'hello' }); }, 1500);
+send({ type: 'hello' });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => Math.round(n || 0).toLocaleString('de-DE');
+const hm = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+function buildGroups(groups) {
+  const el = $('sayGroups'); el.innerHTML = '';
+  for (const [name, items] of groups) { const h = document.createElement('h3'); h.textContent = name; el.appendChild(h); const g = document.createElement('div'); g.className = 'grid';
+    for (const [key, label] of items) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => send({ type: 'say', key }); g.appendChild(b); } el.appendChild(g); }
+  groupsBuilt = true;
+}
+const REACT = [['z_c1', 'Haha, gute Idee'], ['z_c2', 'Gute Frage'], ['z_c4', 'Gefällt mir'], ['z_c3', 'Interessant'], ['z_yes', 'Ja'], ['z_no', 'Nein'], ['', 'nur zeigen']];
+let shownCids = '';
+function renderComments(list) {
+  const key = list.map(c => c.cid).join(','); if (key === shownCids) return; shownCids = key; const el = $('comments'); el.innerHTML = '';
+  for (const c of list.slice().reverse()) { const d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = `<div><span class="n">@${esc(c.name)}</span> <small style="color:#8f9bbd">${hm(c.t)}${c.team ? ' · ' + esc(c.team) : ''}</small></div><div class="t">${esc(c.text)}</div><div class="a"></div>`;
+    const a = d.querySelector('.a'); for (const [k, l] of REACT) { const b = document.createElement('button'); b.textContent = l === 'nur zeigen' ? '📺 nur zeigen' : '📺 ' + l; b.onclick = () => send({ type: 'spot', cid: c.cid, react: k || null }); a.appendChild(b); }
+    el.appendChild(d); }
+}
+function onState(s) {
+  last = Date.now();
+  $('pTF').className = 'pill ' + (s.ws ? 'on' : 'off'); $('pTF').lastChild.textContent = s.ws ? 'TikFinity verbunden' : 'TikFinity nicht verbunden';
+  $('pView').textContent = '👀 ' + fmt(s.viewers) + ' · 🏝 ' + s.players + ' Krieger';
+  const left = Math.ceil((s.left || 0) / 1000); $('pRound').textContent = s.phase === 'run' ? `Prüfung ${s.roundNo}: ${s.theme} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : (s.phase === 'end' ? 'Siegerehrung' : 'Pause bis zur nächsten Prüfung');
+  $('bStart').style.display = s.started ? 'none' : '';
+  $('speaking').textContent = s.speaking ? '🗣 ' + s.speaking : (s.queue ? `(${s.queue} Sätze warten)` : '');
+  const L = s.live; $('sLikes').textContent = fmt(L.likes); $('sCoins').textContent = fmt(L.coins); $('sFollows').textContent = fmt(L.follows); $('sShares').textContent = fmt(L.shares);
+  $('goalTxt').textContent = `Like-Ziel: ${fmt(L.likes)} / ${fmt(L.goal)} – dann Kokosnuss-Regen für alle (+25 XP)`; $('goalBar').style.width = Math.max(0, Math.min(100, (L.likes - L.prev) / Math.max(1, L.goal - L.prev) * 100)) + '%';
+  $('gifters').innerHTML = L.gifters.length ? L.gifters.map((g, i) => `${i + 1}. @${esc(g.name)} – ${fmt(g.coins)} Münzen`).join('<br>') : 'noch keine Geschenke';
+  $('teams').innerHTML = s.teams.map(T => `<tr><td style="color:${T.col}">●</td><td>${esc(T.name)} · ${T.n}</td><td>${fmt(T.round)}</td><td>${fmt(T.total)}</td><td>${T.medals || 0}</td></tr>`).join('').replace(/<td style="color:([^"]+)">●<\/td><td>/g, '<td><span style="color:$1">●</span> ');
+  $('top').innerHTML = ''; for (const p of s.top) { const d = document.createElement('div'); d.className = 'item'; d.style.cursor = 'pointer'; d.innerHTML = `<span class="n">@${esc(p.name)}</span> · ${esc(p.team)} · Stufe ${p.lvl} ${esc(p.lv)} · ${fmt(p.xp)} XP${p.next ? ` <small style="color:#ffd34d">(noch ${fmt(p.next)})</small>` : ''}`; d.onclick = () => send({ type: 'focus', id: p.id }); $('top').appendChild(d); }
+  $('events').innerHTML = s.events.slice().reverse().map(e => `<div><time>${hm(e.t)}</time>${esc(e.s)}</div>`).join('') || 'noch nichts passiert';
+  renderComments(s.comments);
+  if (!settingsSynced) { const t = s.set; settingsSynced = true; $('cMusic').checked = t.music; $('rMusic').value = Math.round(t.musicVol * 100); $('rVoice').value = Math.round(t.voiceVol * 100); $('rVol').value = Math.round(t.vol * 100); $('cAuto').checked = t.auto; $('sChat').value = t.chat; $('cAutoSpot').checked = t.autoSpot; $('cDemo').checked = t.demo; $('cVoice').checked = t.voice; $('sLen').value = String(s.roundMin); }
+}
+window.addEventListener('message', ev => { const m = ev.data; if (!m || m.zi !== 'stage') return; last = Date.now();
+  if (m.type === 'hello') buildGroups(m.groups); if (m.type === 'state') onState(m); if (m.type === 'comment' && !groupsBuilt) send({ type: 'hello' }); });
+// ---- Computerstimme: nur getippter Text, gesprochen in diesem Fenster (kommt über den PC-Ton in den Stream)
+let voices = [];
+function loadVoices() { voices = speechSynthesis.getVoices(); const sel = $('sVoice'), keep = sel.value || localStorage.getItem('zi_voice') || ''; sel.innerHTML = '';
+  const de = voices.filter(v => /^de/i.test(v.lang)), rest = voices.filter(v => !/^de/i.test(v.lang));
+  for (const v of de.concat(rest)) { const o = document.createElement('option'); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); }
+  if (keep && voices.some(v => v.name === keep)) sel.value = keep; }
+speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
+$('sVoice').onchange = e => localStorage.setItem('zi_voice', e.target.value);
+const hist = [];
+function sayText() {
+  const text = $('tText').value.trim(); if (!text) return; speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); const v = voices.find(v => v.name === $('sVoice').value); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'de-DE';
+  u.rate = $('rRate').value / 100; u.volume = $('rTVol').value / 100;
+  const est = Math.max(1.5, text.length / (13 * u.rate));
+  u.onstart = () => send({ type: 'durch', text, show: $('cShow').checked, est }); u.onend = u.onerror = () => send({ type: 'durchEnd' });
+  speechSynthesis.speak(u); $('tText').value = '';
+  if (!hist.includes(text)) { hist.unshift(text); hist.length = Math.min(hist.length, 6); }
+  $('hist').innerHTML = ''; for (const h of hist) { const b = document.createElement('button'); b.textContent = h.length > 28 ? h.slice(0, 28) + '…' : h; b.title = h; b.onclick = () => { $('tText').value = h; sayText(); }; $('hist').appendChild(b); }
+}
+$('bSay').onclick = sayText; $('tText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sayText(); } });
+$('bStop').onclick = () => { speechSynthesis.cancel(); send({ type: 'durchEnd' }); };
+// ---- Steuerung
+$('bStart').onclick = () => send({ type: 'start' });
+$('bHide').onclick = () => send({ type: 'hide' });
+$('bRStart').onclick = () => send({ type: 'round', action: 'start' }); $('bREnd').onclick = () => send({ type: 'round', action: 'end' });
+$('sLen').onchange = e => send({ type: 'round', action: 'len', min: +e.target.value });
+$('cMusic').onchange = e => send({ type: 'set', key: 'music', value: e.target.checked });
+$('rMusic').oninput = e => send({ type: 'set', key: 'musicVol', value: e.target.value / 100 });
+$('cVoice').onchange = e => send({ type: 'set', key: 'voice', value: e.target.checked });
+$('rVoice').oninput = e => send({ type: 'set', key: 'voiceVol', value: e.target.value / 100 });
+$('rVol').oninput = e => send({ type: 'set', key: 'vol', value: e.target.value / 100 });
+$('cAuto').onchange = e => send({ type: 'set', key: 'auto', value: e.target.checked });
+$('sChat').onchange = e => send({ type: 'set', key: 'chat', value: e.target.value });
+$('cAutoSpot').onchange = e => send({ type: 'set', key: 'autoSpot', value: e.target.checked });
+$('cDemo').onchange = e => send({ type: 'set', key: 'demo', value: e.target.checked });
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => send({ type: 'test', what: b.dataset.t, coins: +b.dataset.c || 0, n: 30 }));
+$('bLikeReset').onclick = () => send({ type: 'likeReset' });
+$('bReset').onclick = () => { if (confirm('Wirklich die ganze Insel zurücksetzen? Alle Hütten und Punkte sind dann weg.')) send({ type: 'reset' }); };
+</script></body></html>
