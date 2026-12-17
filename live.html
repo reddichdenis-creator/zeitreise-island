@@ -469,6 +469,7 @@ function demoStep() {
 
 // ------------------------------------------------------------------ drawing
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const FRAME_GAP = 1 / (Math.min(31, Math.max(10, +(new URLSearchParams(location.search).get('fps')) || 30)) + 1);
 const RES = Math.min(1080, Math.max(360, +(new URLSearchParams(location.search).get('res')) || 1080)), RS = RES / 1080;
 if (RES !== 1080) { cv.width = RES; cv.height = Math.round(RES * 16 / 9); }
 const cam = { x: 0, y: 0, z: 0.5, tx: 0, ty: 0, tz: 0.5, ax: MAP_CX, ay: MAP_CY, tax: MAP_CX, tay: MAP_CY };
@@ -962,7 +963,7 @@ window.addEventListener('message', ev => { const m = ev.data; if (!m || m.zi !==
 let nextFocus = 0, lastT = tnow(), lastDraw = 0, lastIdle = tnow(), lastPrompt = tnow(), lastPromo = tnow(), lastWelcome = 0;
 function frame() {
   requestAnimationFrame(frame);
-  const t = tnow(); if (t - lastDraw < 1 / 31) return; const dt = Math.min(0.1, t - lastT); lastT = t; lastDraw = t; step(t, dt);
+  const t = tnow(); if (t - lastDraw < FRAME_GAP) return; const dt = Math.min(0.1, t - lastT); lastT = t; lastDraw = t; step(t, dt);
 }
 window.__step = dt => { VT += dt; step(VT, dt); };
 window.__ev = (e, d) => handleEvent(e, d);
