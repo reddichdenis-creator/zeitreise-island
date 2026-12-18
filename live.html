@@ -932,10 +932,18 @@ function openPult() {
   const w = Math.max(520, Math.min(700, sw - ow - ox - 10)), left = Math.min(sw - w, ox + ow + 6);
   try { const pw = window.open('zeitreise_pult.html', 'zi_pult', `popup=yes,left=${left},top=0,width=${w},height=${Math.max(600, sh - 40)}`); if (pw) pultWin = pw; } catch (e) {}
 }
-function toPult(m) { try { if (pultWin && !pultWin.closed) pultWin.postMessage(Object.assign({ zi: 'stage' }, m), '*'); } catch (e) {} }
+function toPult(m) { try { if (pultWin && !pultWin.closed) pultWin.postMessage(Object.assign({ zi: 'stage' }, m), '*'); } catch (e) {} try { if (rwsOk) rws.send(JSON.stringify(Object.assign({ zi: 'stage' }, m))); } catch (e) {} }
+// relay: the Pult can also reach a stage in another browser (e.g. the Link source in TikTok LIVE Studio) via "Pult-Verbindung starten.bat" (ws://127.0.0.1:21300)
+let rws = null, rwsOk = false;
+function connectRelay() {
+  if (CAP) return; try { rws = new WebSocket('ws://127.0.0.1:21300'); } catch (e) { setTimeout(connectRelay, 4000); return; }
+  rws.onopen = () => { rwsOk = true; try { rws.send(JSON.stringify({ zi: 'hi', role: 'stage' })); } catch (e) {} sendHello(); };
+  rws.onclose = () => { rwsOk = false; setTimeout(connectRelay, 4000); }; rws.onerror = () => {};
+  rws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m && m.zi === 'pult') onPultCmd(m); };
+}
 function sendHello() { toPult({ type: 'hello', groups: SAY_GROUPS, has: Object.keys(VOICE), text: NTXT }); }
 function sendState() {
-  if (!pultWin || pultWin.closed) return; const L = LIVE();
+  if ((!pultWin || pultWin.closed) && !rwsOk) return; const L = LIVE();
   const top = Object.values(S.players).sort((a, b) => b.xp - a.xp).slice(0, 12).map(p => ({ id: p.id, name: p.name, team: p.team, xp: p.xp, lvl: p.lvl + 1, lv: LV[p.lvl].name, next: p.lvl < LV.length - 1 ? LV[p.lvl + 1].xp - p.xp : 0 }));
   const gifters = Object.values(L.gifters).sort((a, b) => b.coins - a.coins).slice(0, 6);
   const ev = (window.EVLOG || []).slice(-40);
@@ -1081,7 +1089,7 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { tts.v
     say(['n_hello'], 4); lastWelcome = tnow(); }
   if (QS.get('round')) ROUND_MS = +QS.get('round') * 60000;
   if (CAP) { started = true; VQ.length = 0; ALOG.length = 0; ticker.items.length = 0; FX.length = 0; say(['n_hello'], 4); lastWelcome = 0; window.__alog = ALOG; window.__ready = true; return; }
-  ui(); connectWS(); requestAnimationFrame(frame); keepAwake(); if (!QS.get('nopult')) setTimeout(openPult, 600);
+  ui(); connectWS(); connectRelay(); requestAnimationFrame(frame); keepAwake(); if (!QS.get('nopult')) setTimeout(openPult, 600);
 })();
 </script>
 </body>

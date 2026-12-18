@@ -32,7 +32,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:3px 4px;b
 <span class="pill" id="pView">👀 –</span><span class="pill" id="pRound">Prüfung –</span>
 <button class="big" id="bStart">▶ Bühne starten</button></header>
 <main>
-<div id="warn">Das Pult ist nicht mit der Bühne verbunden. Öffne es über die Bühne: dort die Taste <b>P</b> drücken (oder die Bühne mit „Zeitreise-Island LIVE starten“ neu starten).</div>
+<div id="warn">Das Pult ist nicht mit der Bühne verbunden. Für TikTok LIVE Studio: im Ordner Zeitreise-Island-LIVE „Pult-Verbindung starten“ doppelklicken und das schwarze Fenster offen lassen. Für die Bühne in Chrome: dort die Taste <b>P</b> drücken.</div>
 
 <section><h2>Durchsage · <span>Computerstimme (nur was du hier tippst)</span></h2>
 <textarea id="tText" placeholder="Text eintippen … Enter = vorlesen, Umschalt+Enter = neue Zeile"></textarea>
@@ -74,8 +74,17 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:3px 4px;b
 const $ = id => document.getElementById(id);
 const stage = window.opener;
 let last = 0, settingsSynced = false, groupsBuilt = false;
-function send(m) { try { if (stage && !stage.closed) stage.postMessage(Object.assign({ zi: 'pult' }, m), '*'); } catch (e) {} }
-if (!stage) $('warn').style.display = 'block';
+function send(m) { try { if (stage && !stage.closed) stage.postMessage(Object.assign({ zi: 'pult' }, m), '*'); } catch (e) {} try { if (rwsOk) rws.send(JSON.stringify(Object.assign({ zi: 'pult' }, m))); } catch (e) {} }
+// relay to a stage in another browser (TikTok LIVE Studio): needs "Pult-Verbindung starten.bat" running (ws://127.0.0.1:21300)
+let rws = null, rwsOk = false;
+function connectRelay() {
+  try { rws = new WebSocket('ws://127.0.0.1:21300'); } catch (e) { setTimeout(connectRelay, 3000); return; }
+  rws.onopen = () => { rwsOk = true; try { rws.send(JSON.stringify({ zi: 'hi', role: 'pult' })); } catch (e) {} send({ type: 'hello' }); };
+  rws.onclose = () => { rwsOk = false; setTimeout(connectRelay, 3000); }; rws.onerror = () => {};
+  rws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m && m.zi === 'stage') window.dispatchEvent(new MessageEvent('message', { data: m })); };
+}
+connectRelay();
+
 setInterval(() => { const ok = Date.now() - last < 3500; $('pStage').className = 'pill ' + (ok ? 'on' : 'off'); $('warn').style.display = ok ? 'none' : 'block'; if (!ok) send({ type: 'hello' }); }, 1500);
 send({ type: 'hello' });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
