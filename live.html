@@ -66,7 +66,7 @@ Object.assign(VOICE, Z_VOICE); Object.assign(VOICE_DUR, {"z_hi1": 1.49, "z_hi2":
 // ------------------------------------------------------------------ config
 const WS_URLS = ['ws://localhost:21213/', 'ws://127.0.0.1:21213/']; let wsTry = 0;
 const W = 1080, H = 1920;
-const MAP_TOP = 840, MAP_CX = 540, MAP_CY = 1390, TILT = 0.74;
+let MAP_TOP = 840; const MAP_CX = 540, MAP_CY = 1390, TILT = 0.74;
 const TEAMS = [
   { id: 'vik',  name: 'WIKINGER',    say: 'Wikinger',    keys: ['wikinger', 'viking', 'vikings'],                       col: '#f6bf3a', dark: '#7a3d08' },
   { id: 'sam',  name: 'SAMURAI',     say: 'Samurai',     keys: ['samurai', 'samurais'],                                 col: '#a466e0', dark: '#2a1048' },
@@ -476,6 +476,21 @@ const cam = { x: 0, y: 0, z: 0.5, tx: 0, ty: 0, tz: 0.5, ax: MAP_CX, ay: MAP_CY,
 // overview: the whole town between the join banner (y 975) and the TikTok bar (y 1725), shifted a little left of Professor Zeit
 function ovView() { const B = bounds(); const sx = B.x1 - B.x0 + 170, sy = (B.y1 - B.y0 + 150) * TILT; return { z: Math.min(1060 / sx, 750 / sy), x: 0, y: (B.y0 + B.y1) / 2 }; }
 function w2s(x, y) { return [cam.ax + (x - cam.x) * cam.z, cam.ay + (y - cam.y) * TILT * cam.z]; }
+// island view: the big panel slides away, a slim bar stays on top and the camera flies over the island (big, names readable).
+// ?insel=auto (default: every INSEL_PAUSE s for INSEL_DUR s) | immer | aus, ?inselpause=40, ?inseldauer=30; Pult: Insel-Ansicht, key I = now
+let inselMode = ['auto', 'immer', 'aus'].includes(QS.get('insel')) ? QS.get('insel') : 'auto';
+let INSEL_PAUSE = Math.max(10, +QS.get('inselpause') || 40), INSEL_DUR = Math.max(12, +QS.get('inseldauer') || 30);
+let isK = 0, isOn = false, isT0 = -1e9, isNext = 25;
+const ISL_TOP = 490, ISL_BOT = 1720, ISL_AY = (ISL_TOP + ISL_BOT) / 2, eio = x => { x = clamp(x, 0, 1); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
+function islView(tt) {
+  const B = bounds(); const sx = B.x1 - B.x0 + 170, sy = (B.y1 - B.y0 + 150) * TILT, cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
+  const zFit = Math.min(1060 / sx, (ISL_BOT - ISL_TOP) / sy), zBig = clamp((ISL_BOT - ISL_TOP - 30) / sy, zFit, 1.05);
+  const range = Math.max(0, (sx * zBig - 1060) / 2 / zBig);
+  const D = INSEL_DUR, a = 3, b = D - 4.5;                       // 0-3 s whole island, then a slow pan left → right, last 4.5 s whole island
+  if (tt < a || tt > b) return { x: cx, y: cy, z: zFit };
+  return { x: cx + lerp(-range, range, eio((tt - a) / (b - a))), y: cy, z: zBig };
+}
+function islandNow(t) { if (inselMode === 'aus') return; isOn = true; isT0 = t; }
 let shake = 0;
 
 function drawBackground(t) {
@@ -686,6 +701,26 @@ function drawPanel(t) {
   });
   txt(g, `KRIEGER AUF DER INSEL: ${Object.keys(S.players).length}`, 44, 690, 18, '#9fb0d0'); if (viewers) txt(g, `ZUSCHAUER: ${viewers}`, 1032, 690, 18, '#9fb0d0', { align: 'right' });
 }
+function drawIslandBar(t, a) {
+  if (a <= 0.01) return; const g = ctx; g.save(); g.globalAlpha = a; g.translate(0, -150 * (1 - a));
+  rr(g, 22, 248, 1036, 124, 30); g.fillStyle = 'rgba(8,12,24,0.86)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.stroke();
+  if (IMG.zi_hg_icon) { const im = IMG.zi_hg_icon; g.drawImage(im, 40, 262, 40, 40 * im.height / im.width); }
+  txt(g, 'ZEITREISE ISLAND', 90, 288, 38, '#ffffff', { stroke: '#2a1d12', sw: 7 });
+  rr(g, 470, 274, 64, 28, 8); g.fillStyle = '#ff2d55'; g.fill(); txt(g, 'LIVE', 502, 289, 19, '#fff', { align: 'center' });
+  const order = TEAMS.slice().sort((x, y) => S.teams[y.id].round - S.teams[x.id].round || S.teams[y.id].total - S.teams[x.id].total).slice(0, 3);
+  order.forEach((T, i) => { const x = 40 + i * 214; emblem(g, T.id, x + 14, 342, 14); txt(g, `${i + 1}. ${T.name}`, x + 34, 343, 18, i ? '#c8d2ea' : '#ffd34d', { maxW: 100 }); txt(g, `${S.teams[T.id].round}`, x + 204, 343, 18, '#ffffff', { align: 'right' }); });
+  rr(g, 690, 262, 352, 96, 20); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill();
+  const th = themeOf(Math.max(1, S.roundNo)); icon(g, th.icon, 726, 300, 1.25);
+  if (S.phase === 'run') {
+    const left = Math.max(0, S.roundEnd - nowMs()); const mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60;
+    txt(g, `PRÜFUNG: ${th.name}`, 752, 290, 24, '#ffffff', { maxW: 270 }); txt(g, `${mm}:${String(ss).padStart(2, '0')}`, 752, 328, 34, left < 30000 ? '#ff6b6b' : '#7CFFB2');
+    rr(g, 880, 318, 144, 16, 8); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fill(); rr(g, 880, 318, 144 * clamp(left / ROUND_MS, 0, 1), 16, 8); g.fillStyle = '#7CFFB2'; g.fill();
+  } else if (S.phase === 'end') { txt(g, 'PRÜFUNG VORBEI', 752, 296, 24, '#ffd34d'); txt(g, 'gleich geht es weiter', 752, 330, 22, '#c8d2ea'); }
+  else { txt(g, 'GLEICH GEHT ES LOS', 752, 296, 24, '#ffffff'); txt(g, 'schreib dein Team!', 752, 330, 22, '#c8d2ea'); }
+  g.restore();
+  if (!annCur && !cardOn(t)) { const pa = a * clamp((t - isT0 - 1.2) / 0.4, 0, 1) * clamp((isT0 + INSEL_DUR - 1 - t) / 0.4, inselMode === 'immer' ? 1 : 0, 1); if (pa > 0.01) {
+    const s = 'SUCH DEINE HÜTTE AUF DER INSEL!'; const w = tw(g, s, 24) + 50; g.save(); g.globalAlpha = pa; rr(g, 540 - w / 2, 486, w, 44, 22); g.fillStyle = 'rgba(8,12,24,0.8)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffd34d'; g.stroke(); txt(g, s, 540, 509, 24, '#ffd34d', { align: 'center' }); g.restore(); } }
+}
 function drawTicker(dt) {
   const g = ctx; rr(g, 22, 782, 1036, 52, 16); g.fillStyle = 'rgba(8,12,24,0.86)'; g.fill();
   rr(g, 22, 782, 96, 52, 16); g.fillStyle = '#ff2d55'; g.fill(); txt(g, 'NEWS', 70, 809, 20, '#fff', { align: 'center' });
@@ -699,7 +734,7 @@ function drawTicker(dt) {
 }
 function drawJoin(t) {
   if (annCur) return;
-  const g = ctx; const k = 1 + 0.025 * Math.sin(t * 4); g.save(); g.translate(540, 902); g.scale(k, k);
+  const g = ctx; const ik = eio(isK), k = (1 + 0.025 * Math.sin(t * 4)) * lerp(1, 0.86, ik); g.save(); g.translate(540, lerp(902, 430, ik)); g.scale(k, k);
   rr(g, -500, -50, 1000, 100, 30); g.fillStyle = 'rgba(255,255,255,0.95)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ff2d55'; g.stroke();
   txt(g, 'SCHREIB DEIN TEAM IN DEN CHAT', 0, -24, 24, '#ff2d55', { align: 'center' });
   const items = TEAMS.map(T => ({ T, s: T.keys[0].toUpperCase() })); g.font = font(20);
@@ -734,7 +769,7 @@ function wrap(s, sz, maxW) { const out = []; let cur = ''; for (const w of Strin
 function drawNarrator(t) {
   const g = ctx; const m = narrMouth(t); const blink = (t % 4.3) > 4.15 && m === 0;
   const im = IMG[blink ? 'narr_b' : 'narr_' + m] || IMG.narr_0; if (!im) return;
-  const h = 420, w = h * im.width / im.height, x = W - w - 4, talking = narr && t < narr.t1;
+  const h = 420 * lerp(1, 0.8, eio(isK)), w = h * im.width / im.height, x = W - w - 4, talking = narr && t < narr.t1;
   const y = H - h - 150 + 3 * Math.sin(t * 1.6) + (m ? 2.5 * Math.sin(t * 17) : 0);
   g.save(); g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x + w / 2, H - 152, w * 0.42, 16, 0, 0, Math.PI * 2); g.fill(); g.restore();
   g.drawImage(im, x, y, w, h);
@@ -907,7 +942,7 @@ function sendState() {
     teams: TEAMS.map(T => ({ id: T.id, name: T.name, col: T.col, n: S.teams[T.id].n, round: S.teams[T.id].round, total: S.teams[T.id].total, medals: S.teams[T.id].medals })),
     players: Object.keys(S.players).length, top, live: { likes: L.likes, goal: goalAt(L.goalI), prev: L.goalI ? goalAt(L.goalI - 1) : 0, coins: L.coins, gifts: L.gifts, follows: L.follows, shares: L.shares, gifters },
     comments: COMMENTS.slice(-25), events: ev, speaking: narr && tnow() < narr.t1 ? narr.text : '', queue: VQ.length, card: cardOn(tnow()) ? card.kind : '',
-    set: { music: useMusic, musicVol: musicBase / 0.32, voiceVol: voiceBase, vol, auto: autoProf, chat: chatName, autoSpot, demo: demoOn, voice: useVoice } });
+    set: { music: useMusic, musicVol: musicBase / 0.32, voiceVol: voiceBase, vol, auto: autoProf, chat: chatName, autoSpot, demo: demoOn, voice: useVoice, insel: inselMode } });
 }
 function demoComment() { const u = demoUsers.length ? pick(demoUsers) : demoUser(); handleEvent('chat', { uniqueId: u.id, nickname: u.nm, comment: pick(['Wie bekomme ich eine Burg?', 'Samurai sind die Besten!', 'Was bringt ein Geschenk?', 'Hallo aus Berlin, coole Insel!', 'Piraten holen gleich auf!']) }); }
 function onPultCmd(m) {
@@ -939,6 +974,7 @@ function onPultCmd(m) {
       if (m.key === 'chat') { chatName = v; chatK = { wenig: 1.8, normal: 1, viel: 0.6 }[v] || 1; }
       if (m.key === 'autoSpot') autoSpot = !!v;
       if (m.key === 'demo') { demoOn = !!v; const c = document.getElementById('cDemo'); if (c) c.checked = demoOn; }
+      if (m.key === 'insel' && ['auto', 'immer', 'aus'].includes(v)) { inselMode = v; if (v === 'immer') { isOn = true; isT0 = t; } if (v === 'aus') isOn = false; if (v === 'auto') { isOn = false; isNext = t + 5; } }
       break;
     }
     case 'test': {
@@ -952,6 +988,7 @@ function onPultCmd(m) {
       break;
     }
     case 'focus': if (S.players[m.id]) { focus(m.id, 3); } break;
+    case 'island': islandNow(t); break;
     case 'likeReset': { const L = LIVE(); L.likes = 0; L.goalI = 0; break; }
     case 'reset': S = fresh(); for (const k in RT) delete RT[k]; isl = null; islKey = ''; save(); break;
   }
@@ -986,11 +1023,20 @@ function step(t, dt) {
   if (buildIsland() === 'grew' && started) { FX.push({ kind: 'grow', t0: t, dur: 2.2 }); announce('NEUE GRUNDSTÜCKE', 'DIE INSEL WÄCHST!', 'grow', 3); voice('grow', 1, 60); }
   // camera
   if (focCur && t - focCur.t0 > (focCur.prio >= 3 ? 4.0 : 3.0)) { focCur = null; nextFocus = t + 2.2; }
+  if (isK > 0.5) while (FOC.length && FOC[0].prio < 2) FOC.shift();
   if (!focCur && FOC.length && (t >= nextFocus || FOC[0].prio >= 3)) { const f = FOC.shift(); if (S.players[f.id]) { focCur = { id: f.id, prio: f.prio, t0: t }; lastAnyFocus = t; sfx.whoosh(); } }
-  if (!focCur && t - lastAnyFocus > 22) { const L = Object.values(leaders()).filter(p => p.xp > 0); if (L.length) focus(pick(L).id, 0); lastAnyFocus = t; }
-  const ov = ovView();
-  if (focCur && S.players[focCur.id]) { const q = playerPos(S.players[focCur.id]); cam.tx = q.x; cam.ty = q.y - 40; cam.tz = clamp(ov.z * 2.6, 0.7, 1.25); cam.tax = 470; cam.tay = 1290; }
-  else { cam.tx = ov.x; cam.ty = ov.y; cam.tz = ov.z; cam.tax = 520; cam.tay = 1350; }
+  if (!focCur && isK < 0.01 && t - lastAnyFocus > 22) { const L = Object.values(leaders()).filter(p => p.xp > 0); if (L.length) focus(pick(L).id, 0); lastAnyFocus = t; }
+  // island view on/off (auto: every INSEL_PAUSE s for INSEL_DUR s, not while the round result is shown)
+  let want = false;
+  if (inselMode === 'immer') { want = true; if (t - isT0 > INSEL_DUR) isT0 = t; }
+  else if (inselMode === 'auto' && started) { if (!isOn && t >= isNext && S.phase === 'run') { isOn = true; isT0 = t; } want = isOn; }
+  else want = isOn;
+  if (isOn && (t - isT0 > INSEL_DUR || (inselMode !== 'immer' && S.phase === 'end') || inselMode === 'aus')) { isOn = false; isNext = t + INSEL_PAUSE; want = inselMode === 'immer'; }
+  isK = clamp(isK + (want ? 1 : -1) * dt / 0.9, 0, 1); const iK = eio(isK);
+  MAP_TOP = lerp(840, ISL_TOP - 10, iK);
+  const ov = ovView(), iv = islView(t - isT0);
+  if (focCur && S.players[focCur.id]) { const q = playerPos(S.players[focCur.id]); cam.tx = q.x; cam.ty = q.y - 40; cam.tz = clamp(ov.z * 2.6, 0.7, 1.25); cam.tax = 470; cam.tay = lerp(1290, 1180, iK); }
+  else { cam.tx = lerp(ov.x, iv.x, iK); cam.ty = lerp(ov.y, iv.y, iK); cam.tz = lerp(ov.z, iv.z, iK); cam.tax = lerp(520, 540, iK); cam.tay = lerp(1350, ISL_AY, iK); }
   const k = 1 - Math.exp(-dt * 2.4); cam.x = lerp(cam.x, cam.tx, k); cam.y = lerp(cam.y, cam.ty, k); cam.z = lerp(cam.z, cam.tz, k); cam.ax = lerp(cam.ax, cam.tax, k); cam.ay = lerp(cam.ay, cam.tay, k);
   for (let i = FX.length - 1; i >= 0; i--) if (t - FX[i].t0 > FX[i].dur + 0.5) FX.splice(i, 1);
   // draw
@@ -1000,7 +1046,10 @@ function step(t, dt) {
   drawBackground(t); drawMap(t);
   if (focCur && S.players[focCur.id] && !annCur) bubble(S.players[focCur.id], t);
   drawFxScreen(t); ctx.restore();
-  drawNarrator(t); drawPanel(t); drawLikeBar(t); drawTicker(dt); if (!cardOn(t)) drawJoin(t); drawAnnounce(t); drawCards(t);
+  const iK2 = eio(isK);
+  drawNarrator(t);
+  if (iK2 < 0.99) { ctx.save(); ctx.globalAlpha = 1 - iK2; ctx.translate(0, -620 * iK2); drawPanel(t); drawTicker(dt); ctx.restore(); }
+  drawIslandBar(t, iK2); drawLikeBar(t); if (!cardOn(t)) drawJoin(t); drawAnnounce(t); drawCards(t);
 }
 
 // ------------------------------------------------------------------ controls
@@ -1018,7 +1067,7 @@ $('bEnd').onclick = () => { if (S.phase === 'run') S.roundEnd = nowMs(); };
 $('bReset').onclick = () => { if (confirm('Die ganze Insel mit allen Hütten löschen?')) { S = fresh(); for (const k in RT) delete RT[k]; isl = null; islKey = ''; save(); } };
 const wake = () => { if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); };
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, wake, { passive: true })); setInterval(wake, 3000);
-window.addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H') $('panel').classList.toggle('hidden'); if (e.key === 'p' || e.key === 'P') openPult(); });
+window.addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H') $('panel').classList.toggle('hidden'); if (e.key === 'p' || e.key === 'P') openPult(); if (e.key === 'i' || e.key === 'I') islandNow(tnow()); });
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { tts.voice = null; pickVoice(); };
 // test hooks (?demo=1 starts the demo, ?auto=1 starts without the button, ?seed=N adds N players)
 (async () => {

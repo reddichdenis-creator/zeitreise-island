@@ -65,6 +65,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:3px 4px;b
 <div class="row"><label><input type="checkbox" id="cVoice" checked> Stimmen (Sanduhr &amp; Professor)</label><label>Stimmen-Lautstärke <input type="range" id="rVoice" min="30" max="150" value="100"></label><label>Gesamt <input type="range" id="rVol" min="0" max="100" value="80"></label></div>
 <div class="row"><label><input type="checkbox" id="cAuto" checked> Professor spricht automatisch (Begrüßung, Danke, Stufen …)</label>
 <label>Gesprächig <select id="sChat"><option value="wenig">wenig</option><option value="normal" selected>normal</option><option value="viel">viel</option></select></label></div>
+<div class="row"><label>Insel-Ansicht <select id="sInsel"><option value="auto" selected>automatisch (40 s Tabelle, 30 s Insel)</option><option value="immer">immer Insel</option><option value="aus">aus (immer Tabelle)</option></select></label><button id="bInsel">🏝 Insel jetzt zeigen</button></div>
 <h3>Testen (nur zum Ausprobieren)</h3><div class="grid">
 <button data-t="join">+ Zuschauer</button><button data-t="like">❤ 30 Likes</button><button data-t="gift" data-c="1">🎁 1</button><button data-t="gift" data-c="30">🎁 30</button><button data-t="gift" data-c="100">🎁 100</button><button data-t="gift" data-c="500">🎁 500</button><button data-t="follow">+ Follow</button><button data-t="share">↗ Teilen</button><button data-t="comment">💬 Kommentar</button></div>
 <div class="row"><label><input type="checkbox" id="cDemo"> Demo-Zuschauer laufen lassen</label><button id="bLikeReset">Like-Ziel zurücksetzen</button><button class="warn" id="bReset">Insel zurücksetzen …</button></div></section>
@@ -109,7 +110,7 @@ function onState(s) {
   $('top').innerHTML = ''; for (const p of s.top) { const d = document.createElement('div'); d.className = 'item'; d.style.cursor = 'pointer'; d.innerHTML = `<span class="n">@${esc(p.name)}</span> · ${esc(p.team)} · Stufe ${p.lvl} ${esc(p.lv)} · ${fmt(p.xp)} XP${p.next ? ` <small style="color:#ffd34d">(noch ${fmt(p.next)})</small>` : ''}`; d.onclick = () => send({ type: 'focus', id: p.id }); $('top').appendChild(d); }
   $('events').innerHTML = s.events.slice().reverse().map(e => `<div><time>${hm(e.t)}</time>${esc(e.s)}</div>`).join('') || 'noch nichts passiert';
   renderComments(s.comments);
-  if (!settingsSynced) { const t = s.set; settingsSynced = true; $('cMusic').checked = t.music; $('rMusic').value = Math.round(t.musicVol * 100); $('rVoice').value = Math.round(t.voiceVol * 100); $('rVol').value = Math.round(t.vol * 100); $('cAuto').checked = t.auto; $('sChat').value = t.chat; $('cAutoSpot').checked = t.autoSpot; $('cDemo').checked = t.demo; $('cVoice').checked = t.voice; $('sLen').value = String(s.roundMin); }
+  if (!settingsSynced) { const t = s.set; settingsSynced = true; $('cMusic').checked = t.music; $('rMusic').value = Math.round(t.musicVol * 100); $('rVoice').value = Math.round(t.voiceVol * 100); $('rVol').value = Math.round(t.vol * 100); $('cAuto').checked = t.auto; $('sChat').value = t.chat; $('cAutoSpot').checked = t.autoSpot; $('cDemo').checked = t.demo; $('cVoice').checked = t.voice; $('sLen').value = String(s.roundMin); if (t.insel) $('sInsel').value = t.insel; }
 }
 window.addEventListener('message', ev => { const m = ev.data; if (!m || m.zi !== 'stage') return; last = Date.now();
   if (m.type === 'hello') buildGroups(m.groups); if (m.type === 'state') onState(m); if (m.type === 'comment' && !groupsBuilt) send({ type: 'hello' }); });
@@ -148,6 +149,8 @@ $('cAuto').onchange = e => send({ type: 'set', key: 'auto', value: e.target.chec
 $('sChat').onchange = e => send({ type: 'set', key: 'chat', value: e.target.value });
 $('cAutoSpot').onchange = e => send({ type: 'set', key: 'autoSpot', value: e.target.checked });
 $('cDemo').onchange = e => send({ type: 'set', key: 'demo', value: e.target.checked });
+$('sInsel').onchange = e => send({ type: 'set', key: 'insel', value: e.target.value });
+$('bInsel').onclick = () => send({ type: 'island' });
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => send({ type: 'test', what: b.dataset.t, coins: +b.dataset.c || 0, n: 30 }));
 $('bLikeReset').onclick = () => send({ type: 'likeReset' });
 $('bReset').onclick = () => { if (confirm('Wirklich die ganze Insel zurücksetzen? Alle Hütten und Punkte sind dann weg.')) send({ type: 'reset' }); };
